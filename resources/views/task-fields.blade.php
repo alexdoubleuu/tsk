@@ -5,8 +5,8 @@
     $dueValue = $editingThis ? old('due_at') : ($values['due_at'] ?? '');
 @endphp
 <input type="hidden" name="form_key" value="{{ $formKey }}">
-<label for="{{ $formKey }}-body">Task</label>
-<textarea id="{{ $formKey }}-body" name="body" rows="2" maxlength="2000" required placeholder="What needs to get done?">{{ $bodyValue }}</textarea>
+<label for="{{ $formKey }}-body">Task @if($formKey === 'new')<span class="muted">(Ctrl+Enter to save)</span>@endif</label>
+<textarea id="{{ $formKey }}-body" name="body" rows="2" maxlength="2000" required @if($formKey === 'new') data-submit-shortcut aria-keyshortcuts="Control+Enter" @endif placeholder="What needs to get done?">{{ $bodyValue }}</textarea>
 <div class="field-row">
     <div>
         <label for="{{ $formKey }}-due">Due date &amp; time <span class="muted">(optional, UTC+8)</span></label>

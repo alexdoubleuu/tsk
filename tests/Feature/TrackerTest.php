@@ -28,6 +28,7 @@ class TrackerTest extends TestCase
     {
         $task = Task::create(['body' => 'Private']);
         $this->get('/')->assertRedirect('/login');
+        $this->get('/archive')->assertRedirect('/login');
         $this->post('/tasks', ['body' => 'Hidden'])->assertRedirect('/login');
         $this->patch('/tasks/'.$task->id, ['body' => 'Changed'])->assertRedirect('/login');
         $this->post('/tasks/'.$task->id.'/complete')->assertRedirect('/login');
@@ -118,7 +119,7 @@ class TrackerTest extends TestCase
         $this->assertSame('Fixed the payload', $task->fresh()->completion_comment);
         $this->assertSame('2026-12-10 10:25:30', $task->fresh()->completed_at->format('Y-m-d H:i:s'));
         $this->patch('/tasks/'.$task->id, ['body' => 'Overwrite'])->assertStatus(409);
-        $this->get('/')->assertSee('Fixed the payload')->assertSee('10 Dec 2026, 18:25:30');
+        $this->get('/archive')->assertSee('Fixed the payload')->assertSee('10 Dec 2026, 18:25:30');
         CarbonImmutable::setTestNow();
     }
 
@@ -167,5 +168,90 @@ class TrackerTest extends TestCase
             ->expectsQuestion('New password (at least 8 characters)', 'seven12')
             ->expectsOutput('Use at least 8 characters and no more than 72 bytes.')
             ->assertFailed();
+    }
+
+    public function test_main_page_only_shows_completions_from_today_in_utc_plus_eight(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 23:59:59', 'Asia/Singapore'));
+        Task::create(['body' => 'Yesterday completion', 'completed_at' => '2026-12-09 15:59:59']);
+        $midnight = Task::create(['body' => 'Local midnight completion', 'completed_at' => '2026-12-09 16:00:00']);
+        $afternoon = Task::create(['body' => 'Afternoon completion', 'completed_at' => '2026-12-10 08:30:00']);
+        $lastSecond = Task::create(['body' => 'Last second completion', 'completed_at' => '2026-12-10 15:59:59']);
+        Task::create(['body' => 'Tomorrow completion', 'completed_at' => '2026-12-10 16:00:00']);
+        $pending = Task::create(['body' => 'Still pending']);
+
+        $this->unlocked()->get('/')->assertOk()
+            ->assertViewHas('completed', fn ($completed) => $completed->pluck('id')->all() === [$lastSecond->id, $afternoon->id, $midnight->id])
+            ->assertViewHas('tasks', fn ($tasks) => $tasks->pluck('id')->all() === [$pending->id])
+            ->assertSee('Done today')->assertSee('View full archive')
+            ->assertDontSee('Yesterday completion')->assertDontSee('Tomorrow completion');
+    }
+
+    public function test_archive_preserves_older_tasks_comments_and_pagination(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00', 'UTC'));
+        Task::create([
+            'body' => '<script>Older completion</script>',
+            'completed_at' => '2026-12-01 10:00:00',
+            'completion_comment' => '<b>Older note</b>',
+        ]);
+        for ($i = 0; $i < 16; $i++) {
+            Task::create(['body' => 'Archive entry '.$i, 'completed_at' => now()->subMinutes($i)]);
+        }
+        Task::create(['body' => 'Pending archive exclusion']);
+
+        $this->unlocked()->get('/archive')->assertOk()
+            ->assertViewHas('completed', fn ($completed) => $completed->total() === 17 && $completed->count() === 15)
+            ->assertSeeInOrder(['Archive entry 0', 'Archive entry 1', 'Archive entry 2'])
+            ->assertDontSee('Older completion')->assertDontSee('Pending archive exclusion');
+        $this->get('/archive?history_page=2')->assertOk()
+            ->assertViewHas('completed', fn ($completed) => $completed->count() === 2)
+            ->assertSee('Archive entry 15')
+            ->assertSee('&lt;script&gt;Older completion&lt;/script&gt;', false)
+            ->assertSee('&lt;b&gt;Older note&lt;/b&gt;', false)
+            ->assertSee('01 Dec 2026, 18:00:00');
+    }
+
+    public function test_archive_search_matches_partial_text_typos_and_cantonese(): void
+    {
+        $report = Task::create([
+            'body' => 'Report generation',
+            'completed_at' => now(),
+            'completion_comment' => 'Fixed notification payload',
+        ]);
+        $cantonese = Task::create(['body' => '交份報告', 'completion_comment' => '已修復通知', 'completed_at' => now()]);
+        Task::create(['body' => 'UI broken', 'completed_at' => now()]);
+        Task::create(['body' => 'Report pending']);
+
+        foreach (['repo', 'reprot', 'NOTIFICATON', 'report payload'] as $search) {
+            $this->unlocked()->get('/archive?'.http_build_query(['q' => $search]))->assertOk()
+                ->assertViewHas('completed', fn ($completed) => $completed->pluck('id')->all() === [$report->id]);
+        }
+        $this->get('/archive?'.http_build_query(['q' => '報告 通知']))->assertOk()
+            ->assertViewHas('completed', fn ($completed) => $completed->pluck('id')->all() === [$cantonese->id]);
+        $this->get('/archive?q=report+missing')->assertOk()
+            ->assertViewHas('completed', fn ($completed) => $completed->total() === 0)
+            ->assertSee('No completed tasks match this search.');
+        $this->get('/archive?q=report+UI')->assertOk()
+            ->assertViewHas('completed', fn ($completed) => $completed->total() === 0);
+    }
+
+    public function test_archive_search_keeps_filters_when_paginating_and_validates_input(): void
+    {
+        for ($i = 0; $i < 16; $i++) {
+            Task::create(['body' => 'Searchable report '.$i, 'completed_at' => now()->subMinutes($i)]);
+        }
+        Task::create(['body' => 'Unrelated task', 'completed_at' => now()]);
+
+        $this->unlocked()->get('/archive?q=reprot')->assertOk()
+            ->assertViewHas('completed', fn ($completed) => $completed->total() === 16 && $completed->count() === 15)
+            ->assertSee('q=reprot', false);
+        $this->get('/archive?q=reprot&history_page=2')->assertOk()
+            ->assertViewHas('completed', fn ($completed) => $completed->count() === 1)
+            ->assertSee('Searchable report 15')->assertDontSee('Unrelated task');
+        $this->get('/archive?'.http_build_query(['q' => str_repeat('a', 101)]))->assertSessionHasErrors('q');
+        $this->get('/archive?q[]=report')->assertSessionHasErrors('q');
+        $this->get('/archive?q=!!!')->assertSessionHasErrors('q');
+        $this->get('/archive?history_page=-1')->assertSessionHasErrors('history_page');
     }
 }

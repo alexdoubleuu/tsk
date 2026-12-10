@@ -11,8 +11,8 @@
             <h2>What's on your mind?</h2>
             <form method="post" action="{{ route('tasks.interpret') }}">
                 @csrf
-                <label for="context">Describe one task in English or Cantonese</label>
-                <textarea id="context" name="context" rows="5" maxlength="4000" required placeholder="! UI broken fix eod">{{ old('context', $draft['context'] ?? '') }}</textarea>
+                <label for="context">Describe one task in English or Cantonese <span class="muted">(Ctrl+Enter to submit)</span></label>
+                <textarea id="context" name="context" rows="5" maxlength="4000" required data-submit-shortcut aria-keyshortcuts="Control+Enter" placeholder="! UI broken fix eod">{{ old('context', $draft['context'] ?? '') }}</textarea>
                 <p class="small muted">Use <strong>!</strong> or say <strong>urgent</strong> to fast-track. EOD is {{ config('tracker.eod_time') }}, UTC+8.</p>
                 <button type="submit" class="primary wide">Interpret with DeepSeek <span aria-hidden="true">&rarr;</span></button>
             </form>
@@ -73,20 +73,8 @@
         @endforelse
         @include('pager', ['paginator' => $tasks, 'label' => 'Pending tasks pages'])
         <section class="history">
-            <div class="section-heading"><h2>Done &amp; dusted <span class="count">{{ $completed->total() }}</span></h2><span class="small muted">Your record of progress</span></div>
-            @forelse($completed as $task)
-                <article class="history-card">
-                    <div class="history-check" aria-hidden="true">&check;</div>
-                    <div>
-                        <h3>{{ $task->body }}</h3>
-                        <p class="small muted">Completed <time datetime="{{ $task->completed_at->toIso8601String() }}">{{ $task->completed_at->timezone(config('tracker.timezone'))->format('d M Y, H:i:s') }}</time></p>
-                        @if($task->completion_comment)<p class="comment">{{ $task->completion_comment }}</p>@endif
-                    </div>
-                </article>
-            @empty
-                <p class="history-empty muted">Completed tasks and your notes will live here.</p>
-            @endforelse
-            @include('pager', ['paginator' => $completed, 'label' => 'Completed history pages'])
+            <div class="section-heading"><h2>Done today <span class="count">{{ $completed->total() }}</span></h2><a class="small" href="{{ route('tasks.archive') }}">View full archive &rarr;</a></div>
+            @include('completed-tasks', ['emptyMessage' => 'No tasks completed today yet. Earlier completions are in the archive.'])
         </section>
     </section>
 </div>

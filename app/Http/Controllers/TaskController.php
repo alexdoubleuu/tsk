@@ -7,6 +7,7 @@ use App\Services\TaskInterpreter;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
@@ -15,11 +16,84 @@ class TaskController extends Controller
 {
     public function index(Request $request): View
     {
+        $today = CarbonImmutable::now(config('tracker.timezone'))->startOfDay();
+
         return view('tasks', [
             'tasks' => Task::pendingOrder()->paginate(30, ['*'], 'pending_page')->withQueryString(),
-            'completed' => Task::whereNotNull('completed_at')->orderByDesc('completed_at')->orderByDesc('id')->paginate(15, ['*'], 'history_page')->withQueryString(),
+            'completed' => Task::where('completed_at', '>=', $today->utc())
+                ->where('completed_at', '<', $today->addDay()->utc())
+                ->orderByDesc('completed_at')->orderByDesc('id')
+                ->paginate(15, ['*'], 'history_page')->withQueryString(),
             'draft' => $request->session()->get('draft'),
         ]);
+    }
+
+    public function archive(Request $request): View
+    {
+        $data = $request->validate([
+            'q' => ['nullable', 'string', 'max:100', 'regex:/[\p{L}\p{N}]/u'],
+            'history_page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+        $search = $data['q'] ?? '';
+        $query = Task::whereNotNull('completed_at')->orderByDesc('completed_at')->orderByDesc('id');
+
+        if ($search === '') {
+            $completed = $query->paginate(15, ['*'], 'history_page');
+        } else {
+            preg_match_all('/[\p{L}\p{N}]+/u', mb_strtolower($search), $matches);
+            $terms = array_unique($matches[0]);
+            $page = $data['history_page'] ?? 1;
+            $tasks = [];
+            $total = 0;
+
+            // shortcut: scans this single-user archive; use indexed search if it grows beyond a few thousand tasks.
+            foreach ($query->lazy(200) as $task) {
+                if ($this->matchesSearch($task, $terms)) {
+                    if ($total >= ($page - 1) * 15 && count($tasks) < 15) {
+                        $tasks[] = $task;
+                    }
+                    $total++;
+                }
+            }
+
+            $completed = new LengthAwarePaginator($tasks, $total, 15, $page, [
+                'path' => route('tasks.archive'),
+                'pageName' => 'history_page',
+            ]);
+        }
+
+        return view('archive', [
+            'completed' => $completed->appends(['q' => $search]),
+            'search' => $search,
+        ]);
+    }
+
+    private function matchesSearch(Task $task, array $terms): bool
+    {
+        $text = mb_strtolower($task->body.' '.$task->completion_comment);
+        $words = null;
+        foreach ($terms as $term) {
+            if (str_contains($text, $term)) {
+                continue;
+            }
+            if (! preg_match('/^[a-z]{4,}$/', $term)) {
+                return false;
+            }
+            $words ??= array_unique(preg_split('/[^a-z]+/', $text, -1, PREG_SPLIT_NO_EMPTY));
+            $tolerance = strlen($term) >= 6 ? 2 : 1;
+            $matched = false;
+            foreach ($words as $word) {
+                if (abs(strlen($word) - strlen($term)) <= $tolerance && levenshtein($term, $word) <= $tolerance) {
+                    $matched = true;
+                    break;
+                }
+            }
+            if (! $matched) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function interpret(Request $request, TaskInterpreter $interpreter): RedirectResponse

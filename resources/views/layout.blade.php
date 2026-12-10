@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="light">
     <title>Task Tracker</title>
     <link rel="stylesheet" href="{{ asset('tracker.css') }}">
+    <script src="{{ asset('tracker.js') }}" defer></script>
 </head>
 <body>
 <div class="shell">
@@ -14,6 +15,10 @@
         <div class="topbar-right">
             <span class="private-label">YOUR PRIVATE WORKSPACE</span>
             @if(session()->has('tracker_auth'))
+                <nav class="page-nav" aria-label="Workspace pages">
+                    <a href="{{ route('tasks.index') }}" @if(request()->routeIs('tasks.index')) aria-current="page" @endif>Today</a>
+                    <a href="{{ route('tasks.archive') }}" @if(request()->routeIs('tasks.archive')) aria-current="page" @endif>Archive</a>
+                </nav>
                 <form method="post" action="{{ route('logout') }}">@csrf<button class="quiet" type="submit">Log out</button></form>
             @endif
         </div>

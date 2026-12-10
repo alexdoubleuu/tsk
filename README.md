@@ -13,9 +13,17 @@ No accounts, registration, Node build, external fonts, or background worker requ
 - EOD is **18:00 in UTC+8**. Adjust `TRACKER_EOD_TIME` later. EOD after 18:00 still
   means today's cutoff, not tomorrow. Date-only deadlines use the same cutoff.
 - AI fields are editable before confirmation. Existing pending tasks can also be edited.
+- **Ctrl+Enter** in the context box submits it for AI interpretation; in the
+  manual/review task box it saves the task. Plain Enter still inserts a new line.
 - Click **Complete**, optionally add a comment, then **Mark completed**. The server
   records the time on confirmation. Repeated completion preserves the original time
-  and comment. Completed tasks remain in paginated history.
+  and comment. The main page shows only tasks completed today in UTC+8; the
+  **Archive** page (`/archive`) keeps all completed tasks in paginated history.
+- Archive search matches task text and completion comments, supporting partial
+  English/Cantonese text and small English spelling mistakes. Multiple search
+  words must all match; results remain newest first. Searches stay on your server.
+  Fuzzy search scans the archive in chunks; consider indexed search beyond a few
+  thousand completed tasks.
 - Database timestamps use UTC; the UI/input uses `Asia/Singapore` (UTC+8, no DST).
 - Login is one configured password, hashed on the server. The encrypted session
   cookie is HttpOnly and expires on browser close, with a 24-hour inactivity limit.
@@ -118,6 +126,12 @@ password or DeepSeek key is set. Tests use in-memory SQLite and fake HTTP respon
 ```sh
 php artisan test
 vendor/bin/pint --test
+```
+
+The shortcut tests use Node's built-in runner, without installing frontend packages:
+
+```sh
+node --test tests/shortcuts.test.cjs
 ```
 
 ## Maintaining it

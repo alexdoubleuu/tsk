@@ -9,6 +9,7 @@ Route::post('/login', [SessionController::class, 'store'])->name('login.store');
 
 Route::middleware('unlocked')->group(function () {
     Route::get('/', [TaskController::class, 'index'])->name('tasks.index');
+    Route::get('/archive', [TaskController::class, 'archive'])->name('tasks.archive');
     Route::post('/logout', [SessionController::class, 'destroy'])->name('logout');
     Route::post('/interpret', [TaskController::class, 'interpret'])->middleware('throttle:20,1')->name('tasks.interpret');
     Route::post('/draft/discard', [TaskController::class, 'discard'])->name('draft.discard');
