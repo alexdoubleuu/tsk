@@ -5,9 +5,9 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 
 Artisan::command('tracker:password', function () {
-    $password = $this->secret('New password (at least 12 characters)');
-    if (! is_string($password) || mb_strlen($password) < 12 || strlen($password) > 72) {
-        $this->error('Use at least 12 characters and no more than 72 bytes.');
+    $password = $this->secret('New password (at least 8 characters)');
+    if (! is_string($password) || mb_strlen($password) < 8 || strlen($password) > 72) {
+        $this->error('Use at least 8 characters and no more than 72 bytes.');
 
         return 1;
     }

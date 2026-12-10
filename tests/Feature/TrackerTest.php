@@ -147,16 +147,25 @@ class TrackerTest extends TestCase
         $this->app->useEnvironmentPath($directory);
         try {
             $this->artisan('tracker:password')
-                ->expectsQuestion('New password (at least 12 characters)', 'command-test-password')
-                ->expectsQuestion('Confirm password', 'command-test-password')
+                ->expectsQuestion('New password (at least 8 characters)', 'eight123')
+                ->expectsQuestion('Confirm password', 'eight123')
                 ->assertSuccessful();
             $env = file_get_contents($path);
-            $this->assertStringNotContainsString('command-test-password', $env);
+            $this->assertStringNotContainsString('eight123', $env);
             preg_match("/^TRACKER_PASSWORD_HASH='([^']+)'/m", $env, $matches);
-            $this->assertTrue(Hash::check('command-test-password', $matches[1]));
+            $this->assertTrue(Hash::check('eight123', $matches[1]));
         } finally {
             unlink($path);
             rmdir($directory);
         }
+
+    }
+
+    public function test_password_setup_rejects_fewer_than_eight_characters(): void
+    {
+        $this->artisan('tracker:password')
+            ->expectsQuestion('New password (at least 8 characters)', 'seven12')
+            ->expectsOutput('Use at least 8 characters and no more than 72 bytes.')
+            ->assertFailed();
     }
 }

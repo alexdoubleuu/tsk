@@ -76,7 +76,7 @@ No accounts, registration, Node build, external fonts, or background worker requ
    ```
 
    The password command asks twice, never displays plaintext, and stores only the
-   hash in `.env`. Use 12+ characters, at most 72 bytes. Do not pass it on a command
+   hash in `.env`. Use 8+ characters, at most 72 bytes. Do not pass it on a command
    line or paste credentials into chat. Restrict `.env` to the deployment/PHP user.
 8. Make `storage` and `bootstrap/cache` writable by the PHP website user (`www` on
    many aaPanel installations); do **not** use permissions 777. Ensure all files
