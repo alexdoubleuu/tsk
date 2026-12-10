@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <title>Task Tracker</title>
-    <link rel="stylesheet" href="{{ asset('tracker.css') }}">
-    <script src="{{ asset('tracker.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ asset('tracker.css') }}?v={{ filemtime(public_path('tracker.css')) }}">
+    <script src="{{ asset('tracker.js') }}?v={{ filemtime(public_path('tracker.js')) }}" defer></script>
 </head>
 <body>
 <div class="shell">
@@ -16,10 +16,16 @@
             <span class="private-label">YOUR PRIVATE WORKSPACE</span>
             @if(session()->has('tracker_auth'))
                 <nav class="page-nav" aria-label="Workspace pages">
-                    <a href="{{ route('tasks.index') }}" @if(request()->routeIs('tasks.index')) aria-current="page" @endif>Today</a>
-                    <a href="{{ route('tasks.archive') }}" @if(request()->routeIs('tasks.archive')) aria-current="page" @endif>Archive</a>
+                    <a href="{{ route('tasks.index') }}" @if(request()->routeIs('tasks.index')) aria-current="page" @endif>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 3 3 7-7"/></svg>
+                        Today
+                    </a>
+                    <a href="{{ route('tasks.archive') }}" @if(request()->routeIs('tasks.archive')) aria-current="page" @endif>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="5" rx="2"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4"/></svg>
+                        Archive
+                    </a>
                 </nav>
-                <form method="post" action="{{ route('logout') }}">@csrf<button class="quiet" type="submit">Log out</button></form>
+                <form method="post" action="{{ route('logout') }}">@csrf<button class="quiet nav-logout" type="submit">Log out</button></form>
             @endif
         </div>
     </header>
