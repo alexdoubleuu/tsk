@@ -133,6 +133,17 @@ class TrackerTest extends TestCase
         $this->get('/')->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)->assertDontSee('<script>alert(1)</script>', false);
     }
 
+    public function test_task_id_is_visible_before_and_after_completion(): void
+    {
+        $task = Task::create(['body' => 'Task with an ID']);
+        $idLabel = 'ID #'.$task->id;
+
+        $this->unlocked()->get('/')->assertSeeText($idLabel);
+        $this->post('/tasks/'.$task->id.'/complete')->assertRedirect('/');
+        $this->get('/')->assertSeeText($idLabel);
+        $this->get('/archive')->assertSeeText($idLabel);
+    }
+
     public function test_saving_an_unchanged_pending_task_is_not_a_conflict(): void
     {
         $this->freezeTime();

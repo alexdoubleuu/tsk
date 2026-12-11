@@ -6,6 +6,7 @@ No accounts, registration, Node build, external fonts, or background worker requ
 
 ## Behavior
 
+- Each task has a numeric ID, shown in the pending list and completed history.
 - Urgent tasks with deadlines come first, earliest deadline first; undated urgent
   tasks follow. All non-urgent tasks are FIFO, even if they have deadlines.
 - `!`, explicit "urgent", or Cantonese urgency tells the interpreter to fast-track.
