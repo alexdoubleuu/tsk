@@ -7,7 +7,7 @@
                 <div class="task-content">
                     <h3>{{ $task->body }}</h3>
                     <div class="task-meta">
-                        <span class="small muted">ID #{{ $task->id }}</span>
+                        <span class="badge task-id">ID #{{ $task->id }}</span>
                         <span class="badge {{ $task->urgent ? 'urgent' : 'normal' }}">{{ $task->urgent ? 'FAST-TRACK' : 'IN QUEUE' }}</span>
                         @if($task->due_at)
                             <time class="{{ $task->due_at->isPast() ? 'overdue' : '' }}" datetime="{{ $task->due_at->toIso8601String() }}">Due {{ $task->due_at->timezone(config('tracker.timezone'))->format('d M, H:i') }}{{ $task->due_at->isPast() ? ' / overdue' : '' }}</time>

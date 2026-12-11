@@ -136,12 +136,12 @@ class TrackerTest extends TestCase
     public function test_task_id_is_visible_before_and_after_completion(): void
     {
         $task = Task::create(['body' => 'Task with an ID']);
-        $idLabel = 'ID #'.$task->id;
+        $idBadge = '<span class="badge task-id">ID #'.$task->id.'</span>';
 
-        $this->unlocked()->get('/')->assertSeeText($idLabel);
+        $this->unlocked()->get('/')->assertSee($idBadge, false);
         $this->post('/tasks/'.$task->id.'/complete')->assertRedirect('/');
-        $this->get('/')->assertSeeText($idLabel);
-        $this->get('/archive')->assertSeeText($idLabel);
+        $this->get('/')->assertSee($idBadge, false);
+        $this->get('/archive')->assertSee($idBadge, false);
     }
 
     public function test_saving_an_unchanged_pending_task_is_not_a_conflict(): void

@@ -70,6 +70,7 @@
 .capture-status { margin: 12px 0 0; color: var(--muted); }
 .capture-status.capture-success { color: var(--green); }
 .capture-status.capture-error { color: var(--orange); }
+.task-id { color: #174c3d; background: #dceee4; font-size: 11px; letter-spacing: .2px; }
 #pending-list { container-type: inline-size; }
 .pending-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; }
 @container (min-width: 700px) {
