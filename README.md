@@ -1,7 +1,7 @@
 # Task Tracker
 
 A single-user Laravel 13 + MariaDB workspace. English/Cantonese text is interpreted
-by DeepSeek, reviewed, and only then saved. Manual entry works without an API key.
+by DeepSeek and saved directly. Manual entry works without an API key.
 No accounts, registration, Node build, external fonts, or background worker required.
 
 ## Behavior
@@ -12,9 +12,10 @@ No accounts, registration, Node build, external fonts, or background worker requ
   A deadline, EOD, or the word "broken" alone does not mean urgent.
 - EOD is **18:00 in UTC+8**. Adjust `TRACKER_EOD_TIME` later. EOD after 18:00 still
   means today's cutoff, not tomorrow. Date-only deadlines use the same cutoff.
-- AI fields are editable before confirmation. Existing pending tasks can also be edited.
+- AI capture saves without a page reload. Interpretations can be wrong: check the
+  resulting task and edit its text, deadline, or urgency as needed.
 - **Ctrl+Enter** in the context box submits it for AI interpretation; in the
-  manual/review task box it saves the task. Plain Enter still inserts a new line.
+  manual task box it saves the task. Plain Enter still inserts a new line.
 - Click **Complete**, optionally add a comment, then **Mark completed**. The server
   records the time on confirmation. Repeated completion preserves the original time
   and comment. The main page shows only tasks completed today in UTC+8; the
@@ -91,7 +92,7 @@ No accounts, registration, Node build, external fonts, or background worker requ
    are readable by PHP and only those runtime directories need application write
    access. Allow outbound HTTPS to `api.deepseek.com` with certificate verification.
 9. Visit the HTTPS site, set your browser password manager if desired, and log in.
-   Try one manual task, one AI interpretation, and one completion with a comment.
+   Try one manual task, one AI capture, and one completion with a comment.
 
 No VPS credentials or actual API calls are needed to run the local tests.
 DeepSeek receives the text you explicitly submit for interpretation. Do not
@@ -143,5 +144,5 @@ node --test tests/shortcuts.test.cjs
 - After any `.env` change run `php artisan config:cache` in production.
 - Back up MariaDB and `.env` securely. Keep `APP_KEY` stable: changing it invalidates
   sessions. Run `composer audit` and apply supported framework/security updates.
-- AI date interpretation can be wrong; review is intentional. There are no reminders,
+- AI date interpretation can be wrong; check saved tasks. There are no reminders,
   recurring tasks, multi-user access, or automated task execution.

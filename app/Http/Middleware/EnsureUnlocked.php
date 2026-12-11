@@ -16,6 +16,10 @@ class EnsureUnlocked
             ! hash_equals(hash('sha256', $hash), (string) $request->session()->get('tracker_auth', ''))) {
             $request->session()->forget('tracker_auth');
 
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Your session has expired. Please log in again.'], 401);
+            }
+
             return redirect()->route('login');
         }
 

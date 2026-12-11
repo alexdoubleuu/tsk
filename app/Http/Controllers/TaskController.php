@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Task;
 use App\Services\TaskInterpreter;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -96,7 +97,7 @@ class TaskController extends Controller
         return true;
     }
 
-    public function interpret(Request $request, TaskInterpreter $interpreter): RedirectResponse
+    public function interpret(Request $request, TaskInterpreter $interpreter): RedirectResponse|JsonResponse
     {
         $data = $request->validate(['context' => ['required', 'string', 'max:4000']]);
 
@@ -106,9 +107,24 @@ class TaskController extends Controller
             throw ValidationException::withMessages(['context' => $exception->getMessage()]);
         }
 
-        $request->session()->put('draft', $draft);
+        $task = Task::create([
+            'body' => $draft['body'],
+            'urgent' => $draft['urgent'],
+            'due_at' => $this->utcDue($draft['due_at']),
+            'context' => $draft['context'],
+        ]);
 
-        return redirect()->route('tasks.index')->with('status', 'Interpretation ready. Review the fields below before saving.');
+        if ($request->expectsJson()) {
+            $tasks = Task::pendingOrder()->paginate(30, ['*'], 'pending_page')
+                ->withPath(route('tasks.index'))->withQueryString();
+
+            return response()->json([
+                'message' => $tasks->contains('id', $task->id) ? 'Task added. You can edit it if needed.' : 'Task added. It is on another page of the task list.',
+                'html' => view('pending-tasks', ['tasks' => $tasks])->render(),
+            ], 201);
+        }
+
+        return redirect()->route('tasks.index')->with('status', 'Task added. You can edit it if needed.');
     }
 
     public function discard(Request $request): RedirectResponse
@@ -159,8 +175,13 @@ class TaskController extends Controller
         return [
             'body' => $data['body'],
             'urgent' => $request->boolean('urgent'),
-            'due_at' => empty($data['due_at']) ? null :
-                CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $data['due_at'], config('tracker.timezone'))->utc(),
+            'due_at' => $this->utcDue($data['due_at'] ?? null),
         ];
+    }
+
+    private function utcDue(?string $due): ?CarbonImmutable
+    {
+        return $due === null || $due === '' ? null :
+            CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $due, config('tracker.timezone'))->utc();
     }
 }

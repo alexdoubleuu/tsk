@@ -33,6 +33,8 @@ class TrackerTest extends TestCase
         $this->patch('/tasks/'.$task->id, ['body' => 'Changed'])->assertRedirect('/login');
         $this->post('/tasks/'.$task->id.'/complete')->assertRedirect('/login');
         $this->post('/interpret', ['context' => 'Private'])->assertRedirect('/login');
+        $this->postJson('/interpret', ['context' => 'Private'])->assertUnauthorized()
+            ->assertJsonPath('message', 'Your session has expired. Please log in again.');
         $this->assertDatabaseCount('tasks', 1);
         $this->assertNull($task->fresh()->completed_at);
     }

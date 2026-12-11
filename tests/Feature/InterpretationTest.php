@@ -31,21 +31,82 @@ class InterpretationTest extends TestCase
         ])]);
     }
 
-    public function test_interpretation_is_reviewed_before_persistence(): void
+    public function test_interpretation_is_saved_and_returns_the_updated_task_list(): void
     {
-        $this->fakeTask(['body' => 'Report generation', 'urgent' => false, 'due_at' => null]);
+        $this->fakeTask(['body' => 'Report generation', 'urgent' => true, 'due_at' => '2026-12-10 18:00']);
         $this->withSession(['tracker_auth' => hash('sha256', config('tracker.password_hash'))])
-            ->post('/interpret', ['context' => 'report generation'])
-            ->assertRedirect('/')->assertSessionHas('draft.body', 'Report generation');
-        $this->assertDatabaseCount('tasks', 0);
-        $this->get('/')->assertSee('Look right?')->assertSee('Confirm &amp; save task', false);
-        $this->post('/tasks', ['body' => 'Corrected report', 'urgent' => false])->assertRedirect('/')
-            ->assertSessionMissing('draft');
-        $this->assertSame('report generation', Task::first()->context);
+            ->postJson('/interpret', ['context' => 'report generation'])
+            ->assertCreated()->assertJsonPath('message', 'Task added. You can edit it if needed.')
+            ->assertJsonFragment(['message' => 'Task added. You can edit it if needed.'])
+            ->assertSee('Report generation');
+        $task = Task::firstOrFail();
+        $this->assertSame('report generation', $task->context);
+        $this->assertSame('Report generation', $task->body);
+        $this->assertTrue($task->urgent);
+        $this->assertSame('2026-12-10 10:00:00', $task->due_at->format('Y-m-d H:i:s'));
+        $this->assertDatabaseCount('tasks', 1);
         Http::assertSent(fn (Request $request) => $request->url() === 'https://api.deepseek.com/chat/completions'
             && $request->hasHeader('Authorization', 'Bearer test-key-not-real')
             && $request['response_format']['type'] === 'json_object'
             && $request['messages'][1]['content'] === 'report generation');
+    }
+
+    public function test_interpretation_without_javascript_saves_and_preserves_a_previous_draft(): void
+    {
+        $this->fakeTask(['body' => 'New task', 'urgent' => false, 'due_at' => null]);
+        $this->withSession([
+            'tracker_auth' => hash('sha256', config('tracker.password_hash')),
+            'draft' => ['body' => 'Old unsaved draft', 'context' => 'Original draft'],
+        ])->post('/interpret', ['context' => 'New context'])
+            ->assertRedirect('/')->assertSessionHas('draft.body', 'Old unsaved draft');
+        $this->assertDatabaseHas('tasks', ['body' => 'New task', 'context' => 'New context']);
+        $this->get('/')->assertSee('Old unsaved draft')->assertSee('UNSAVED PREVIOUS DRAFT');
+    }
+
+    public function test_json_interpretation_reports_task_on_another_page(): void
+    {
+        for ($i = 0; $i < 30; $i++) {
+            Task::create(['body' => 'Earlier task '.$i]);
+        }
+        $this->fakeTask(['body' => 'Last task', 'urgent' => false, 'due_at' => null]);
+        $this->withSession(['tracker_auth' => hash('sha256', config('tracker.password_hash'))])
+            ->postJson('/interpret', ['context' => 'Last task'])
+            ->assertCreated()->assertJsonPath('message', 'Task added. It is on another page of the task list.')
+            ->assertJsonMissing(['body' => 'Last task']);
+        $this->assertDatabaseHas('tasks', ['body' => 'Last task']);
+    }
+
+    public function test_json_interpretation_preserves_queue_pagination_links(): void
+    {
+        for ($i = 0; $i < 31; $i++) {
+            Task::create(['body' => 'Earlier task '.$i]);
+        }
+        $this->fakeTask(['body' => 'New task', 'urgent' => false, 'due_at' => null]);
+        $response = $this->withSession(['tracker_auth' => hash('sha256', config('tracker.password_hash'))])
+            ->postJson('/interpret?pending_page=2&history_page=3', ['context' => 'New task'])
+            ->assertCreated()->assertJsonPath('message', 'Task added. You can edit it if needed.');
+        $html = $response->json('html');
+        $this->assertStringContainsString('New task', $html);
+        $this->assertMatchesRegularExpression('/href="[^"]+\?history_page=3&amp;pending_page=1"/', $html);
+        $this->assertStringNotContainsString('/interpret?', $html);
+    }
+
+    public function test_json_interpretation_failure_does_not_create_task(): void
+    {
+        Http::fake(['api.deepseek.com/*' => Http::response(['error' => 'private'], 429)]);
+        $this->withSession(['tracker_auth' => hash('sha256', config('tracker.password_hash'))])
+            ->postJson('/interpret', ['context' => 'mobile notification broken'])
+            ->assertUnprocessable()->assertJsonValidationErrors('context');
+        $this->assertDatabaseCount('tasks', 0);
+    }
+
+    public function test_interpreted_text_is_escaped_in_the_updated_queue(): void
+    {
+        $this->fakeTask(['body' => '<script>alert(1)</script>', 'urgent' => false, 'due_at' => null]);
+        $response = $this->withSession(['tracker_auth' => hash('sha256', config('tracker.password_hash'))])
+            ->postJson('/interpret', ['context' => 'Task'])->assertCreated();
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $response->json('html'));
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $response->json('html'));
     }
 
     public function test_bang_is_urgent_and_eod_is_1800_even_after_work_hours(): void
