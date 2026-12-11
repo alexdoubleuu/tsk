@@ -5,7 +5,7 @@
         <article class="task-card {{ $task->urgent ? 'is-urgent' : '' }}" data-task-id="{{ $task->id }}">
             <div class="task-row">
                 <div class="task-content">
-                    <h3>{{ $task->body }}</h3>
+                    <div class="task-title"><h3>{{ $task->body }}</h3>@include('tag-badges')</div>
                     <div class="task-meta">
                         <span class="badge task-id">ID #{{ $task->id }}</span>
                         <span class="badge {{ $task->urgent ? 'urgent' : 'normal' }}">{{ $task->urgent ? 'FAST-TRACK' : 'IN QUEUE' }}</span>
@@ -34,7 +34,7 @@
                     <summary>Edit task</summary>
                     <form method="post" action="{{ route('tasks.update', $task) }}" class="action-form">
                         @csrf @method('PATCH')
-                        @include('task-fields', ['formKey' => 'edit-'.$task->id, 'values' => ['body' => $task->body, 'urgent' => $task->urgent, 'due_at' => $task->due_at?->timezone(config('tracker.timezone'))->format('Y-m-d\TH:i')]])
+                        @include('task-fields', ['formKey' => 'edit-'.$task->id, 'values' => ['body' => $task->body, 'urgent' => $task->urgent, 'due_at' => $task->due_at?->timezone(config('tracker.timezone'))->format('Y-m-d\TH:i'), 'tag_ids' => $task->tags->modelKeys()]])
                         <button type="submit" class="primary">Save changes</button>
                     </form>
                 </details>

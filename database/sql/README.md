@@ -6,6 +6,9 @@ if you already ran `php artisan migrate`. It records the matching Laravel migrat
 so later `php artisan migrate --force` will not recreate the tasks table.
 
 Alternatively, use Laravel migrations for initial setup and all subsequent changes.
+For SQL-only setup, import `002_create_tags_tables.sql` after `001_initial_schema.sql`.
+For an existing installation, use either `php artisan migrate --force` or import
+`002_create_tags_tables.sql` once, not both. The script records its migration.
 Never run `migrate:fresh`, `migrate:refresh`, or rollback against your production
 database: these can delete tasks.
 

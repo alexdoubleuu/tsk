@@ -7,6 +7,9 @@ No accounts, registration, Node build, external fonts, or background worker requ
 ## Behavior
 
 - Each task has a numeric ID, shown in the pending list and completed history.
+- Manage tags and their colors on the **Tags** page. Tasks can have multiple tags;
+  select them manually or let DeepSeek choose from your existing tags. Edit a
+  pending task to change its tags. Deleting a tag removes it from tasks, not the tasks.
 - Urgent tasks with deadlines come first, earliest deadline first; undated urgent
   tasks follow. All non-urgent tasks are FIFO, even if they have deadlines.
 - `!`, explicit "urgent", or Cantonese urgency tells the interpreter to fast-track.
@@ -74,8 +77,9 @@ No accounts, registration, Node build, external fonts, or background worker requ
    php artisan migrate --force
    ```
 
-   Or import `database/sql/001_initial_schema.sql` once into an empty database via
-   phpMyAdmin. The SQL records the matching migration. Do not do both initial steps.
+   Or import `database/sql/001_initial_schema.sql` and then
+   `database/sql/002_create_tags_tables.sql` once into an empty database via
+   phpMyAdmin. The SQL records the matching migrations. Do not do both initial steps.
 7. Set the password interactively, then cache production configuration:
 
    ```sh
@@ -96,10 +100,10 @@ No accounts, registration, Node build, external fonts, or background worker requ
    Try one manual task, one AI capture, and one completion with a comment.
 
 No VPS credentials or actual API calls are needed to run the local tests.
-DeepSeek receives the text you explicitly submit for interpretation. Do not
-submit secrets/confidential data; task text and completion comments are otherwise
-stored on your server. API errors are shown explicitly without logging task text,
-keys, or provider response bodies. Normal Laravel request/database error logging
+DeepSeek receives the text you explicitly submit for interpretation and your
+available tag names. Do not submit secrets/confidential data; task text and
+completion comments are otherwise stored on your server. API errors are shown
+explicitly without logging task text, keys, or provider response bodies. Normal Laravel request/database error logging
 can include query data: restrict access to logs and backups.
 
 ## Local development

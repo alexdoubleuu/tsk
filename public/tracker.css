@@ -71,6 +71,32 @@
 .capture-status.capture-success { color: var(--green); }
 .capture-status.capture-error { color: var(--orange); }
 .task-id { color: #174c3d; background: #dceee4; font-size: 11px; letter-spacing: .2px; }
+.task-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; min-width: 0; }
+.task-title h3 { min-width: 0; }
+.tag-list, .tag-options { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tag { display: inline-block; border-radius: 5px; padding: 3px 8px; font-size: 11px; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
+.tag-green { color: #174c3d; background: #dceee4; }
+.tag-blue { color: #174679; background: #dcecff; }
+.tag-purple { color: #562e80; background: #eee1fa; }
+.tag-pink { color: #832e5c; background: #f9dfed; }
+.tag-red { color: #922f2f; background: #fae1df; }
+.tag-orange { color: #834016; background: #fce8d7; }
+.tag-yellow { color: #715400; background: #f8edc3; }
+.tag-gray { color: #404b4a; background: #e6ebea; }
+.tag-picker { border: 0; padding: 0; margin: 18px 0 0; }
+.tag-picker legend { padding: 0; margin-bottom: 8px; font-size: 12px; font-weight: 600; }
+.tag-option { display: inline-flex; align-items: center; gap: 5px; margin: 0; }
+.tag-option input { accent-color: var(--green); }
+.tag-management { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.tag-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.tag-form > div:first-of-type { flex: 1; min-width: 160px; }
+.tag-form input, .tag-form select { width: 100%; padding: 10px 12px; border: 1px solid #cdd9d0; border-radius: 8px; background: #fff; color: var(--ink); }
+.tag-management-item { padding: 18px 0; border-top: 1px solid var(--line); }
+.tag-management-item .tag-form { margin-top: 14px; }
+.tag-delete { margin-top: 14px; }
+.tag-delete p { margin: 8px 0; }
+.tag-delete form { margin: 0; }
+.delete-button { border-radius: 8px; padding: 9px 12px; color: #832f23; background: #fae1df; font-size: 12px; font-weight: 600; }
 #pending-list { container-type: inline-size; }
 .pending-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: start; }
 @container (min-width: 700px) {
@@ -96,3 +122,4 @@
 @media(max-width:480px) {
     .task-card { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; }
 }
+@media(max-width:720px) { .tag-management { grid-template-columns: 1fr; } }

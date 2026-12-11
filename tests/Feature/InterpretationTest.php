@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Tag;
 use App\Models\Task;
 use App\Services\TaskInterpreter;
 use Carbon\CarbonImmutable;
@@ -26,9 +27,44 @@ class InterpretationTest extends TestCase
 
     private function fakeTask(array $data, string $finish = 'stop'): void
     {
+        $data += ['tag_ids' => []];
         Http::fake(['api.deepseek.com/*' => Http::response([
             'choices' => [['message' => ['content' => json_encode($data)], 'finish_reason' => $finish]],
         ])]);
+    }
+
+    public function test_interpretation_selects_only_existing_tags_and_renders_them(): void
+    {
+        $work = Tag::create(['name' => 'Work', 'color' => 'blue']);
+        Tag::create(['name' => 'Personal', 'color' => 'pink']);
+        $this->fakeTask(['body' => 'Send report', 'urgent' => false, 'due_at' => null, 'tag_ids' => [$work->id]]);
+
+        $response = $this->withSession(['tracker_auth' => hash('sha256', config('tracker.password_hash'))])
+            ->postJson('/interpret', ['context' => 'Send work report'])->assertCreated();
+        $task = Task::firstOrFail();
+        $this->assertSame([$work->id], $task->tags->modelKeys());
+        $this->assertStringContainsString('class="tag tag-blue">Work</span>', $response->json('html'));
+        Http::assertSent(fn (Request $request) => str_contains($request['messages'][0]['content'], '"name":"Work"')
+            && str_contains($request['messages'][0]['content'], '"name":"Personal"'));
+
+    }
+
+    public function test_interpretation_rejects_unknown_tag_ids_without_creating_a_task(): void
+    {
+        $this->fakeTask(['body' => 'Invented tag', 'urgent' => false, 'due_at' => null, 'tag_ids' => [9999]]);
+        $this->withSession(['tracker_auth' => hash('sha256', config('tracker.password_hash'))])
+            ->postJson('/interpret', ['context' => 'Another task'])->assertUnprocessable();
+        $this->assertDatabaseCount('tasks', 0);
+    }
+
+    public function test_interpretation_rejects_missing_tag_list(): void
+    {
+        Http::fake(['api.deepseek.com/*' => Http::response([
+            'choices' => [['message' => ['content' => json_encode(['body' => 'Task', 'urgent' => false, 'due_at' => null])], 'finish_reason' => 'stop']],
+        ])]);
+        $this->withSession(['tracker_auth' => hash('sha256', config('tracker.password_hash'))])
+            ->postJson('/interpret', ['context' => 'Task'])->assertUnprocessable();
+        $this->assertDatabaseCount('tasks', 0);
     }
 
     public function test_interpretation_is_saved_and_returns_the_updated_task_list(): void
@@ -144,6 +180,7 @@ class InterpretationTest extends TestCase
             'invalid date' => [['body' => 'Task', 'urgent' => true, 'due_at' => '2026-02-30 12:00'], 'stop'],
             'missing date field' => [['body' => 'Task', 'urgent' => true], 'stop'],
             'truncated' => [['body' => 'Task', 'urgent' => true, 'due_at' => null], 'length'],
+            'invalid tags' => [['body' => 'Task', 'urgent' => true, 'due_at' => null, 'tag_ids' => '1'], 'stop'],
         ];
     }
 

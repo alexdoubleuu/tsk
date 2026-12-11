@@ -24,6 +24,10 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="5" rx="2"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4"/></svg>
                         Archive
                     </a>
+                    <a href="{{ route('tags.index') }}" @if(request()->routeIs('tags.index')) aria-current="page" @endif>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 13 13 20 4 11V4h7z"/><circle cx="8" cy="8" r="1"/></svg>
+                        Tags
+                    </a>
                 </nav>
                 <form method="post" action="{{ route('logout') }}">@csrf<button class="quiet nav-logout" type="submit">Log out</button></form>
             @endif

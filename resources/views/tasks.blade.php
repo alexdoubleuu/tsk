@@ -17,7 +17,7 @@
                 <button type="submit" class="primary wide">Add with DeepSeek <span aria-hidden="true">&rarr;</span></button>
                 <p id="capture-status" class="capture-status small" role="status" aria-live="polite"></p>
             </form>
-            <p class="privacy small">Task text is sent to DeepSeek for interpretation. Don't include secrets or confidential information.</p>
+            <p class="privacy small">Task text and available tag names are sent to DeepSeek for interpretation. Don't include secrets or confidential information.</p>
         </section>
         <section class="panel review">
             <p class="eyebrow">02 / {{ $draft ? 'UNSAVED PREVIOUS DRAFT' : 'MANUAL ENTRY' }}</p>

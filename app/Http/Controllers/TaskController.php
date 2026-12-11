@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Tag;
 use App\Models\Task;
 use App\Services\TaskInterpreter;
 use Carbon\CarbonImmutable;
@@ -9,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
@@ -20,12 +22,13 @@ class TaskController extends Controller
         $today = CarbonImmutable::now(config('tracker.timezone'))->startOfDay();
 
         return view('tasks', [
-            'tasks' => Task::pendingOrder()->paginate(30, ['*'], 'pending_page')->withQueryString(),
-            'completed' => Task::where('completed_at', '>=', $today->utc())
+            'tasks' => Task::with('tags')->pendingOrder()->paginate(30, ['*'], 'pending_page')->withQueryString(),
+            'completed' => Task::with('tags')->where('completed_at', '>=', $today->utc())
                 ->where('completed_at', '<', $today->addDay()->utc())
                 ->orderByDesc('completed_at')->orderByDesc('id')
                 ->paginate(15, ['*'], 'history_page')->withQueryString(),
             'draft' => $request->session()->get('draft'),
+            'allTags' => Tag::orderBy('name')->get(),
         ]);
     }
 
@@ -36,7 +39,7 @@ class TaskController extends Controller
             'history_page' => ['sometimes', 'integer', 'min:1'],
         ]);
         $search = $data['q'] ?? '';
-        $query = Task::whereNotNull('completed_at')->orderByDesc('completed_at')->orderByDesc('id');
+        $query = Task::with('tags')->whereNotNull('completed_at')->orderByDesc('completed_at')->orderByDesc('id');
 
         if ($search === '') {
             $completed = $query->paginate(15, ['*'], 'history_page');
@@ -107,20 +110,25 @@ class TaskController extends Controller
             throw ValidationException::withMessages(['context' => $exception->getMessage()]);
         }
 
-        $task = Task::create([
-            'body' => $draft['body'],
-            'urgent' => $draft['urgent'],
-            'due_at' => $this->utcDue($draft['due_at']),
-            'context' => $draft['context'],
-        ]);
+        $task = DB::transaction(function () use ($draft) {
+            $task = Task::create([
+                'body' => $draft['body'],
+                'urgent' => $draft['urgent'],
+                'due_at' => $this->utcDue($draft['due_at']),
+                'context' => $draft['context'],
+            ]);
+            $task->tags()->sync($draft['tag_ids']);
+
+            return $task;
+        });
 
         if ($request->expectsJson()) {
-            $tasks = Task::pendingOrder()->paginate(30, ['*'], 'pending_page')
+            $tasks = Task::with('tags')->pendingOrder()->paginate(30, ['*'], 'pending_page')
                 ->withPath(route('tasks.index'))->withQueryString();
 
             return response()->json([
                 'message' => $tasks->contains('id', $task->id) ? 'Task added. You can edit it if needed.' : 'Task added. It is on another page of the task list.',
-                'html' => view('pending-tasks', ['tasks' => $tasks])->render(),
+                'html' => view('pending-tasks', ['tasks' => $tasks, 'allTags' => Tag::orderBy('name')->get()])->render(),
             ], 201);
         }
 
@@ -138,7 +146,12 @@ class TaskController extends Controller
     {
         $data = $this->taskData($request);
         $data['context'] = $request->session()->get('draft.context');
-        Task::create($data);
+        $tagIds = $data['tag_ids'];
+        unset($data['tag_ids']);
+        DB::transaction(function () use ($data, $tagIds) {
+            $task = Task::create($data);
+            $task->tags()->sync($tagIds);
+        });
         $request->session()->forget('draft');
 
         return redirect()->route('tasks.index')->with('status', 'Task added.');
@@ -146,8 +159,15 @@ class TaskController extends Controller
 
     public function update(Request $request, Task $task): RedirectResponse
     {
-        $updated = Task::whereKey($task->id)->whereNull('completed_at')->update($this->taskData($request));
-        abort_if(! $updated && ! Task::whereKey($task->id)->whereNull('completed_at')->exists(), 409, 'Completed tasks cannot be edited.');
+        $data = $this->taskData($request);
+        $tagIds = $data['tag_ids'];
+        unset($data['tag_ids']);
+        DB::transaction(function () use ($task, $data, $tagIds) {
+            $pending = Task::whereKey($task->id)->whereNull('completed_at')->lockForUpdate()->first();
+            abort_if(! $pending, 409, 'Completed tasks cannot be edited.');
+            $pending->update($data);
+            $pending->tags()->sync($tagIds);
+        });
 
         return redirect()->route('tasks.index')->with('status', 'Task updated.');
     }
@@ -170,12 +190,15 @@ class TaskController extends Controller
             'body' => ['required', 'string', 'max:2000'],
             'urgent' => ['sometimes', 'boolean'],
             'due_at' => ['nullable', 'date_format:Y-m-d\TH:i'],
+            'tag_ids' => ['sometimes', 'array'],
+            'tag_ids.*' => ['integer', 'distinct', 'exists:tags,id'],
         ]);
 
         return [
             'body' => $data['body'],
             'urgent' => $request->boolean('urgent'),
             'due_at' => $this->utcDue($data['due_at'] ?? null),
+            'tag_ids' => $data['tag_ids'] ?? [],
         ];
     }
 
